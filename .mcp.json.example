@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-grafana/dist/cli.js"],
+      "env": {
+        "GRAFANA_URL": "https://grafana.example.com",
+        "GRAFANA_SERVICE_ACCOUNT_TOKEN": "glsa_...",
+        "GRAFANA_ALLOW_WRITES": ""
+      }
+    }
+  }
+}

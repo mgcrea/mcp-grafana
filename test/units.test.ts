@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+
+import type { Variable } from "#/client/dashboard";
+import { flattenPanels } from "#/client/dashboard";
+import { parseMatcher } from "#/client/shape";
+import {
+  formatValue,
+  interpolate,
+  neededVariables,
+  parseLabelValuesQuery,
+  referencedNames,
+  type Resolved,
+} from "#/client/variables";
+
+const r = (values: string[], extra: Partial<Resolved> = {}): Resolved => ({
+  name: "v",
+  values,
+  all: false,
+  multi: false,
+  includeAll: false,
+  from: "vars",
+  ...extra,
+});
+
+describe("variable references", () => {
+  it("finds every syntax Grafana accepts", () => {
+    expect(referencedNames("$a [[b]] [[c:csv]] ${d} ${e:regex} ${f.g} $__interval")).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "__interval",
+    ]);
+  });
+
+  it("follows variables through other variables' queries", () => {
+    const vars: Variable[] = [
+      { name: "ds", type: "datasource" },
+      {
+        name: "ns",
+        type: "query",
+        query: "label_values(up, namespace)",
+        datasource: { uid: "$ds" },
+      },
+      { name: "pod", type: "query", query: 'label_values(kube_pod_info{namespace="$ns"}, pod)' },
+      { name: "other", type: "query", query: "label_values(job)" },
+    ];
+    expect([...neededVariables(['x{pod="$pod"}'], vars)].toSorted()).toEqual(["ds", "ns", "pod"]);
+  });
+});
+
+describe("formatting values", () => {
+  it("writes a single-select Prometheus value raw", () => {
+    expect(formatValue(r(["a.b"]), undefined, "prometheus")).toBe("a.b");
+  });
+
+  it("regex-escapes a multi value for =~, doubled for the PromQL string", () => {
+    expect(formatValue(r(["a.b", "c"], { multi: true }), undefined, "prometheus")).toBe(
+      "(a\\\\.b|c)",
+    );
+  });
+
+  it("writes All as allValue, else .*", () => {
+    expect(
+      formatValue(r([], { all: true, includeAll: true, allValue: ".+" }), undefined, "prometheus"),
+    ).toBe(".+");
+    expect(formatValue(r([], { all: true, includeAll: true }), undefined, "loki")).toBe(".*");
+  });
+
+  it("honours explicit formats", () => {
+    const v = r(["a", "b"], { multi: true });
+    expect(formatValue(v, "csv", "prometheus")).toBe("a,b");
+    expect(formatValue(v, "pipe", "prometheus")).toBe("a|b");
+    expect(formatValue(v, "json", "postgres")).toBe('["a","b"]');
+    expect(formatValue(v, "sqlstring", "postgres")).toBe("'a','b'");
+    expect(formatValue(v, "queryparam", "postgres")).toBe("var-v=a&var-v=b");
+  });
+
+  it("leaves built-ins and unknown variables alone, and fills in the given built-ins", () => {
+    const resolved = new Map([["ns", r(["x"], { name: "ns" })]]);
+    expect(
+      interpolate("$ns [$__rate_interval] $missing ${__from}", resolved, "prometheus", {
+        __from: "1",
+      }),
+    ).toBe("x [$__rate_interval] $missing 1");
+  });
+});
+
+describe("variable queries", () => {
+  it("reads both label_values forms and the Loki editor object", () => {
+    expect(
+      parseLabelValuesQuery({ name: "a", type: "query", query: "label_values(namespace)" }),
+    ).toEqual({ label: "namespace" });
+    expect(
+      parseLabelValuesQuery({
+        name: "a",
+        type: "query",
+        query: { query: 'label_values(up{job="x"}, instance)' },
+      }),
+    ).toEqual({ label: "instance", selector: 'up{job="x"}' });
+    expect(
+      parseLabelValuesQuery({
+        name: "a",
+        type: "query",
+        query: { label: "app", stream: '{ns="a"}' },
+      }),
+    ).toEqual({
+      label: "app",
+      selector: '{ns="a"}',
+    });
+    expect(
+      parseLabelValuesQuery({ name: "a", type: "query", query: "query_result(up)" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("panel flattening", () => {
+  it("reads collapsed rows, expanded rows and pre-16 rows", () => {
+    const flat = flattenPanels({
+      uid: "u",
+      title: "t",
+      panels: [
+        { id: 1, type: "stat" },
+        { id: 2, type: "row", title: "Open", collapsed: false },
+        { id: 3, type: "graph" },
+        {
+          id: 4,
+          type: "row",
+          title: "Closed",
+          collapsed: true,
+          panels: [{ id: 5, type: "graph" }],
+        },
+      ],
+      rows: [{ title: "Old", panels: [{ id: 6, type: "graph" }] }],
+    });
+    expect(flat.filter((p) => p.type !== "row").map((p) => [p.id, p.row])).toEqual([
+      [1, undefined],
+      [3, "Open"],
+      [5, "Closed"],
+      [6, "Old"],
+    ]);
+  });
+});
+
+describe("matchers", () => {
+  it("reads every operator, with or without quotes", () => {
+    expect(parseMatcher('a="b"')).toEqual({ name: "a", value: "b", isRegex: false, isEqual: true });
+    expect(parseMatcher("a!~b.*")).toEqual({
+      name: "a",
+      value: "b.*",
+      isRegex: true,
+      isEqual: false,
+    });
+    expect(parseMatcher("nonsense")).toBeUndefined();
+  });
+});
