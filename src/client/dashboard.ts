@@ -140,14 +140,15 @@ export const summarizePanel = (p: FlatPanel, dashboardDs?: string): Rec => {
   };
 };
 
-const VARIABLE_QUERY = (v: Variable): string | undefined => {
-  if (typeof v.query === "string") return v.query || undefined;
-  if (isRecord(v.query) && typeof v.query.query === "string") return v.query.query || undefined;
+/** A variable's query text: a plain string, or the `query` of an editor object. */
+export const variableQuery = (v: Variable): string | undefined => {
+  if (typeof v.query === "string") return v.query;
+  if (isRecord(v.query) && typeof v.query.query === "string") return v.query.query;
   return undefined;
 };
 
 export const summarizeVariable = (v: Variable): Rec => {
-  const query = VARIABLE_QUERY(v);
+  const query = variableQuery(v);
   const current = v.current?.value;
   return {
     name: v.name,

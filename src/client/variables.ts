@@ -15,7 +15,13 @@
 // kube-prometheus-stack mixin) the query variables are saved with no current
 // value and no options at all, since the browser refreshes them on load.
 
-import { formatDsRef, type DsRef, type Target, type Variable } from "#/client/dashboard";
+import {
+  formatDsRef,
+  variableQuery,
+  type DsRef,
+  type Target,
+  type Variable,
+} from "#/client/dashboard";
 import { ArgError } from "#/client/errors";
 import { isRecord, type Datasource } from "#/client/shape";
 
@@ -195,12 +201,6 @@ export const resolveDatasource = (
 };
 
 // ── Variable resolution ─────────────────────────────────────────────────────
-
-const variableQuery = (v: Variable): string | undefined => {
-  if (typeof v.query === "string") return v.query;
-  if (isRecord(v.query) && typeof v.query.query === "string") return v.query.query;
-  return undefined;
-};
 
 /**
  * `label_values(label)` or `label_values(selector, label)`, the Prometheus and
