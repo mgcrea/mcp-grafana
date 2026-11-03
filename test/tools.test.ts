@@ -766,6 +766,14 @@ describe("query tools", () => {
     });
   });
 
+  it("never gives a query without a refId one that another query already has", async () => {
+    const fetchMock = routes({ "/api/ds/query": { results: {} } });
+    const h = await connect(BASE_ENV, fetchMock);
+    await h.call("grafana_query", { queries: [{ refId: "B", expr: "up" }, { expr: "down" }] });
+    const body = h.dataCalls()[0]?.body as { queries: { refId: string }[] };
+    expect(body.queries.map((q) => q.refId)).toEqual(["B", "A"]);
+  });
+
   it("lists label values over the last hour, with the selector", async () => {
     const fetchMock = routes({
       "/api/datasources/uid/loki1/resources/label/pod/values": promEnvelope([

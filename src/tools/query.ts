@@ -307,9 +307,19 @@ export const registerQueryTools = (
         const range = resolveRange(ctx, args.from, args.to, 3600);
         const { intervalMs, maxDataPoints } = intervalFor(range, args.points);
         const fallback = args.datasource ? pickDatasource(list, args.datasource) : undefined;
+        // Results come back keyed by refId, so a default must not repeat one
+        // another query already has: its position's letter, else the first free one.
+        const ownRefId = (q: Record<string, unknown>): string | undefined =>
+          typeof q.refId === "string" && q.refId ? q.refId : undefined;
+        const taken = new Set(args.queries.map(ownRefId).filter((r) => r !== undefined));
+        const nextRefId = (i: number): string => {
+          let id = String.fromCharCode(65 + i);
+          for (let c = 65; taken.has(id); c++) id = String.fromCharCode(c);
+          taken.add(id);
+          return id;
+        };
         const queries: DsQuery[] = args.queries.map((q, i) => {
-          const refId =
-            typeof q.refId === "string" && q.refId ? q.refId : String.fromCharCode(65 + i);
+          const refId = ownRefId(q) ?? nextRefId(i);
           const ref = q.datasource;
           const key =
             typeof ref === "string"
