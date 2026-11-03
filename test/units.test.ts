@@ -87,6 +87,12 @@ describe("formatting values", () => {
       }),
     ).toBe("x [$__rate_interval] $missing 1");
   });
+
+  it("does not take an Object.prototype member for a built-in", () => {
+    expect(interpolate('up{job="$constructor"}', new Map(), "prometheus", { __from: "1" })).toBe(
+      'up{job="$constructor"}',
+    );
+  });
 });
 
 describe("variable queries", () => {

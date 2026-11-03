@@ -118,7 +118,8 @@ export const interpolate = (
 ): string =>
   text.replace(VAR_RE, (match, a, b, bFormat, c, cFormat) => {
     const name = (a ?? b ?? c) as string;
-    if (name in builtins) return builtins[name] as string;
+    // Own keys only: `in` would also find `constructor`, `toString`, ….
+    if (Object.hasOwn(builtins, name)) return builtins[name] as string;
     const r = resolved.get(name);
     if (!r) return match;
     return formatValue(r, (bFormat ?? cFormat) as string | undefined, dsType);
