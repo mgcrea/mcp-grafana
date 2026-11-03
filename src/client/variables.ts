@@ -153,7 +153,7 @@ export type DsResolution =
   | { kind: "mixed" }
   | { kind: "expression" };
 
-const byNameOrUid = (list: Datasource[], key: string): Datasource | undefined =>
+export const byNameOrUid = (list: Datasource[], key: string): Datasource | undefined =>
   list.find((d) => d.uid === key) ?? list.find((d) => d.name === key);
 
 export const defaultDatasource = (list: Datasource[], type?: string): Datasource | undefined => {

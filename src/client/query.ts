@@ -6,6 +6,7 @@ import type { QueryResponse } from "#/client/frames";
 import { unwrapProm, type GrafanaClient } from "#/client/grafana";
 import type { Datasource } from "#/client/shape";
 import { autoStep } from "#/client/time";
+import { byNameOrUid, defaultDatasource } from "#/client/variables";
 
 type Rec = Record<string, unknown>;
 
@@ -48,7 +49,7 @@ export const pickDatasource = (
   type?: string,
 ): Datasource => {
   if (key) {
-    const ds = list.find((d) => d.uid === key) ?? list.find((d) => d.name === key);
+    const ds = byNameOrUid(list, key);
     if (!ds) {
       throw new ArgError(
         `No datasource "${key}". Known: ${list.map((d) => `${d.name} (${d.uid}, ${d.type})`).join(", ")}.`,
@@ -59,8 +60,7 @@ export const pickDatasource = (
     }
     return ds;
   }
-  const pool = type ? list.filter((d) => d.type === type) : list;
-  const ds = pool.find((d) => d.isDefault) ?? (type ? pool[0] : undefined);
+  const ds = defaultDatasource(list, type);
   if (!ds) {
     throw new ArgError(
       type
