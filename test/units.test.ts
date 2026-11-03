@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Variable } from "#/client/dashboard";
 import { flattenPanels } from "#/client/dashboard";
+import { shapeResult, type Frame } from "#/client/frames";
 import { parseMatcher } from "#/client/shape";
 import {
   formatValue,
@@ -154,5 +155,37 @@ describe("matchers", () => {
       isEqual: false,
     });
     expect(parseMatcher("nonsense")).toBeUndefined();
+  });
+});
+
+describe("frame shaping", () => {
+  const instantFrame = (pod: string, value: number | null): Frame => ({
+    schema: {
+      meta: { type: "numeric-multi" },
+      fields: [
+        { name: "Time", type: "time" },
+        { name: "Value", type: "number", labels: { pod } },
+      ],
+    },
+    data: { values: [[1_769_860_800_000], [value]] },
+  });
+
+  it("ranks instant series before the limit cuts them, as sort promises", () => {
+    const frames = [instantFrame("a", 1), instantFrame("b", 9), instantFrame("c", null)];
+    const opts = {
+      limit: 2,
+      precision: 4,
+      view: "values",
+      maxLineChars: 1000,
+      instant: true,
+    } as const;
+    expect(shapeResult("A", { frames }, { ...opts, sort: "max" }).series).toEqual([
+      { labels: { pod: "b" }, value: 9 },
+      { labels: { pod: "a" }, value: 1 },
+    ]);
+    expect(shapeResult("A", { frames }, { ...opts, sort: "labels" }).series).toEqual([
+      { labels: { pod: "a" }, value: 1 },
+      { labels: { pod: "b" }, value: 9 },
+    ]);
   });
 });

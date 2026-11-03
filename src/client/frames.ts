@@ -190,7 +190,16 @@ const shapeSeries = (series: Series[], instant: boolean, opts: FrameOptions): Re
 
   // One sample per series: an instant query (or a range of one step).
   if (instant || series.every((s) => s.times.length <= 1)) {
-    const kept = series.slice(0, limit);
+    // Ranked like a range, on the one value each series has, so that a cut
+    // keeps the biggest here too.
+    const ranked =
+      sort === "labels"
+        ? series
+        : series
+            .map((s) => ({ s, key: sortKey(stats(s.values.slice(-1), precision), sort) }))
+            .toSorted((a, b) => b.key - a.key)
+            .map(({ s }) => s);
+    const kept = ranked.slice(0, limit);
     const { common, rest } = splitCommonLabels(kept.map((s) => s.labels));
     const time = kept.find((s) => s.times.length)?.times.at(-1);
     return {
