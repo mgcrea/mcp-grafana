@@ -15,6 +15,7 @@
 
 import type { Logger } from "#/client/auth";
 import { GrafanaApiError } from "#/client/errors";
+import { isRecord } from "#/client/shape";
 
 /** Repeated keys are arrays; undefined values are dropped. */
 export type Params = Record<string, string | number | boolean | string[] | undefined>;
@@ -47,9 +48,6 @@ type ErrorEnvelope = {
   error?: string;
   errorType?: string;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isHtml = (value: unknown): boolean => typeof value === "string" && /^\s*</.test(value);
 
