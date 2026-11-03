@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { ArgError, GrafanaApiError, OrgMismatchError, WritesDisabledError } from "#/client/errors";
-import { TimeArgError } from "#/client/time";
+import { GrafanaApiError } from "#/client/errors";
 import type { ToolContext } from "#/tools/index";
 
 export type ToolResult = {
@@ -33,14 +32,7 @@ export const describeError = (err: unknown): { error: string } & Record<string, 
       ...(err.details !== undefined ? { details: err.details } : {}),
     };
   }
-  if (
-    err instanceof WritesDisabledError ||
-    err instanceof TimeArgError ||
-    err instanceof ArgError ||
-    err instanceof OrgMismatchError
-  ) {
-    return { error: err.message };
-  }
+  // ArgError, TimeArgError, OrgMismatchError: the message is the whole story.
   if (err instanceof Error) return { error: err.message };
   return { error: "Unknown error", details: err };
 };
