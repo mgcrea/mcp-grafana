@@ -52,6 +52,16 @@ const stepSeconds = (step: string | undefined): number | undefined => {
   return s;
 };
 
+/** What to ask the datasource for: an explicit step's grid, else a round step for `points`. */
+const sampling = (
+  range: { from: number; to: number },
+  step: number | undefined,
+  points: number,
+): { intervalMs: number; maxDataPoints: number } =>
+  step
+    ? { intervalMs: step * 1000, maxDataPoints: Math.ceil((range.to - range.from) / step) + 1 }
+    : intervalFor(range, points);
+
 const stepArg = z
   .string()
   .optional()
@@ -129,12 +139,7 @@ export const registerQueryTools = (
             })()
           : resolveRange(ctx, args.start, args.end, 3600);
         const step = stepSeconds(args.step);
-        const { intervalMs, maxDataPoints } = step
-          ? {
-              intervalMs: step * 1000,
-              maxDataPoints: Math.ceil((range.to - range.from) / step) + 1,
-            }
-          : intervalFor(range, args.points);
+        const { intervalMs, maxDataPoints } = sampling(range, step, args.points);
         if (!instant && maxDataPoints > 11_000) {
           throw new TimeArgError(
             `That is ${maxDataPoints} points per series; raise step or shorten the range.`,
@@ -222,12 +227,7 @@ export const registerQueryTools = (
         const ds = pickDatasource(await ctx.datasources(), args.datasource, "loki");
         const range = resolveRange(ctx, args.start, args.end, 3600);
         const step = stepSeconds(args.step);
-        const { intervalMs, maxDataPoints } = step
-          ? {
-              intervalMs: step * 1000,
-              maxDataPoints: Math.ceil((range.to - range.from) / step) + 1,
-            }
-          : intervalFor(range, args.points);
+        const { intervalMs, maxDataPoints } = sampling(range, step, args.points);
         const res = await runQueries(
           client,
           [
