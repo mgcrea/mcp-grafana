@@ -16,6 +16,7 @@ import { ArgError } from "#/client/errors";
 import { shapeResult } from "#/client/frames";
 import type { GrafanaClient } from "#/client/grafana";
 import {
+  assignRefIds,
   intervalFor,
   labelValues,
   LABEL_DATASOURCES,
@@ -305,8 +306,9 @@ export const registerDashboardTools = (
           instant: boolean;
           hidden: boolean;
         }[] = [];
+        const refIds = assignRefIds(targets.map((t) => t.refId || undefined));
         const queries: DsQuery[] = targets.map((t: Target, i) => {
-          const refId = t.refId ?? String.fromCharCode(65 + i);
+          const refId = refIds[i] as string;
           const fallback: DsResolution | undefined = panelDs.kind === "mixed" ? undefined : panelDs;
           const res = resolveDatasource(t.datasource, resolved, datasources, fallback);
           if (res.kind === "mixed") {

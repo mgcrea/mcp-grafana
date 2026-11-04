@@ -29,6 +29,22 @@ export const runQueries = (
   });
 
 /**
+ * A refId for every query: its own, else its position's letter, else (when
+ * another query already has that letter) the first free one. /api/ds/query
+ * keys its results by refId, so two queries must never share one.
+ */
+export const assignRefIds = (own: (string | undefined)[]): string[] => {
+  const taken = new Set(own.filter((r) => r !== undefined));
+  return own.map((r, i) => {
+    if (r !== undefined) return r;
+    let id = String.fromCharCode(65 + i);
+    for (let c = 65; taken.has(id); c++) id = String.fromCharCode(c);
+    taken.add(id);
+    return id;
+  });
+};
+
+/**
  * The interval Grafana would hand the datasource for `points` points over the
  * range: a round step (it is also what `$__interval` and `$__rate_interval`
  * are computed from), never under the panel's own minimum.

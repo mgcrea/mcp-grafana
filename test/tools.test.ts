@@ -557,6 +557,31 @@ describe("grafana_run_panel_query", () => {
     expect(res.results.map((r: { refId: string }) => r.refId)).toEqual(["B"]);
   });
 
+  it("never gives a target without a refId one that another target already has", async () => {
+    const dashboard = {
+      uid: "refs",
+      title: "Refs",
+      panels: [
+        {
+          id: 1,
+          type: "timeseries",
+          datasource: { uid: "prom", type: "prometheus" },
+          targets: [{ refId: "B", expr: "up" }, { expr: "down" }],
+        },
+      ],
+    };
+    const h = await connect(
+      BASE_ENV,
+      setup({ "/api/dashboards/uid/refs": { dashboard, meta: {} } }),
+    );
+    const res = await h.call("grafana_run_panel_query", { uid: "refs", panel_id: 1 });
+    const query = h.dataCalls().find((c) => c.url.pathname === "/api/ds/query")?.body as {
+      queries: { refId: string }[];
+    };
+    expect(query.queries.map((q) => q.refId)).toEqual(["B", "A"]);
+    expect(res.results.map((r: { refId: string }) => r.refId)).toEqual(["B", "A"]);
+  });
+
   it("takes values from vars, regex-escaping multi values", async () => {
     const h = await connect(BASE_ENV, setup());
     const res = await h.call("grafana_run_panel_query", {
