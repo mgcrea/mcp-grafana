@@ -72,6 +72,15 @@ describe("formatting values", () => {
     expect(formatValue(r([], { all: true, includeAll: true }), undefined, "loki")).toBe(".*");
   });
 
+  it("refuses All with no allValue where a regex cannot stand for every value", () => {
+    const all = r([], { name: "host", all: true, includeAll: true });
+    expect(() => formatValue(all, undefined, "postgres")).toThrow(/\$host is All.*vars/);
+    expect(() => formatValue(all, "sqlstring", "mysql")).toThrow(/\$host is All/);
+    // An explicit regex format, and InfluxQL's =~ /^$host$/, still take .*.
+    expect(formatValue(all, "regex", "postgres")).toBe(".*");
+    expect(formatValue(all, undefined, "influxdb")).toBe(".*");
+  });
+
   it("honours explicit formats", () => {
     const v = r(["a", "b"], { multi: true });
     expect(formatValue(v, "csv", "prometheus")).toBe("a,b");

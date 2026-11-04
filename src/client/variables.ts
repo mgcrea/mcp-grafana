@@ -68,11 +68,26 @@ const REGEX_DATASOURCES = new Set(["prometheus", "loki"]);
 /** `.*` stands for "All" when the variable has no `allValue`: every value, without listing them. */
 const ALL_REGEX = ".*";
 
+/**
+ * Where a variable's default form is matched as a regex (`=~"$x"`, InfluxQL's
+ * `=~ /^$x$/`), so `.*` can stand for All. Elsewhere All means the values
+ * written out (`IN ('a','b')`), and this server never has a variable's options.
+ */
+const ALL_AS_REGEX = new Set(["prometheus", "loki", "influxdb"]);
+
 export const formatValue = (r: Resolved, format: string | undefined, dsType: string): string => {
   if (r.datasource) return r.datasource.name;
   if (r.all) {
     if (r.allValue) return r.allValue;
-    if (format === undefined || format === "regex" || format === "pipe") return ALL_REGEX;
+    if (format === "regex" || format === "pipe") return ALL_REGEX;
+    if (!ALL_AS_REGEX.has(dsType)) {
+      throw new ArgError(
+        `$${r.name} is All, which a ${dsType} query needs written out as its values, and this ` +
+          `server cannot list a variable's options. Pass the values in vars, e.g. ` +
+          `{"${r.name}": ["a", "b"]}, or give the variable a custom all value.`,
+      );
+    }
+    if (format === undefined) return ALL_REGEX;
   }
   const values = r.values;
   switch (format) {
