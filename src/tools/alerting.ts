@@ -395,7 +395,7 @@ export const registerAlertingWriteTools = (
         const now = ctx.now();
         let end: number;
         if (args.ends_at !== undefined) {
-          end = parseTime(args.ends_at, now);
+          end = parseTime(args.ends_at, now, true);
         } else {
           const seconds = parseDuration(args.duration ?? "1h");
           if (seconds === undefined || seconds <= 0)

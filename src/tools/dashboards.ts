@@ -270,7 +270,7 @@ export const registerDashboardTools = (
 
         const now = ctx.now();
         const from = parseTime(args.from ?? dashboard.time?.from ?? "now-1h", now);
-        const to = parseTime(args.to ?? dashboard.time?.to ?? "now", now);
+        const to = parseTime(args.to ?? dashboard.time?.to ?? "now", now, true);
         if (from >= to) throw new ArgError("from must be before to.");
 
         const datasources = await ctx.datasources();

@@ -37,7 +37,7 @@ const resolveRange = (
   defaultSeconds: number,
 ): { from: number; to: number } => {
   const now = ctx.now();
-  const to = end !== undefined ? parseTime(end, now) : now;
+  const to = end !== undefined ? parseTime(end, now, true) : now;
   const from = start !== undefined ? parseTime(start, now) : to - defaultSeconds;
   if (from >= to) throw new TimeArgError("start must be before end.");
   return { from, to };

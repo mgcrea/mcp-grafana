@@ -52,12 +52,55 @@ export class TimeArgError extends Error {
   override readonly name = "TimeArgError";
 }
 
+/** How many leading UTC date parts a rounding unit keeps: y keeps the year, M the month… */
+const ROUND_DEPTH: Record<string, number> = { y: 1, M: 2, w: 3, d: 3, h: 4, m: 5, s: 6 };
+
+/**
+ * Grafana's `/d`, `/w`, `/M`…: the start of the unit holding `seconds`, or
+ * with `up` its last millisecond (what Grafana does for the end of a range).
+ * In UTC: a server has no browser timezone, and the answer's ISO times show
+ * what was used. Weeks start on Monday, as ISO 8601 has them.
+ */
+const roundTime = (seconds: number, unit: string, up: boolean): number => {
+  const d = new Date(seconds * 1000);
+  const depth = ROUND_DEPTH[unit] as number;
+  const parts = [
+    d.getUTCFullYear(),
+    d.getUTCMonth(),
+    d.getUTCDate(),
+    d.getUTCHours(),
+    d.getUTCMinutes(),
+    d.getUTCSeconds(),
+  ];
+  // Kept parts as they are, the rest at their first value (month 0, day 1, 0).
+  const [y = 1970, mo = 0, day = 1, h = 0, mi = 0, s = 0] = parts.slice(0, depth);
+  const weekday = unit === "w" ? (d.getUTCDay() + 6) % 7 : 0;
+  const start = Date.UTC(y, mo, day - weekday, h, mi, s);
+  if (!up) return start / 1000;
+  const step = (u: string, n = 1) => (unit === u ? n : 0);
+  const next = Date.UTC(
+    y + step("y"),
+    mo + step("M"),
+    day - weekday + step("d") + step("w", 7),
+    h + step("h"),
+    mi + step("m"),
+    s + step("s"),
+  );
+  return (next - 1) / 1000;
+};
+
 /**
  * Resolve a time argument to unix seconds. Accepts `now`, `now-1h`, `now+5m`,
- * a bare `-1h` (read as now-1h), RFC3339 / ISO 8601, and unix seconds.
+ * a bare `-1h` (read as now-1h), RFC3339 / ISO 8601, and unix seconds. Any
+ * relative time can end in Grafana's rounding (`now/d`, `now-1d/d`): to the
+ * unit's start, or with `roundUp` (the end of a range) to its last millisecond.
  */
-export const parseTime = (value: string, nowSeconds: number): number => {
+export const parseTime = (value: string, nowSeconds: number, roundUp = false): number => {
   const t = value.trim();
+  const rounded = /^((?:now|[+-]).*)\/([smhdwMy])$/.exec(t);
+  if (rounded) {
+    return roundTime(parseTime(rounded[1] as string, nowSeconds), rounded[2] as string, roundUp);
+  }
   if (t === "now") return nowSeconds;
   const relative = /^(?:now)?\s*([+-])\s*(.+)$/.exec(t);
   if (relative) {
@@ -74,7 +117,7 @@ export const parseTime = (value: string, nowSeconds: number): number => {
   const ms = Date.parse(t);
   if (Number.isFinite(ms)) return ms / 1000;
   throw new TimeArgError(
-    `Cannot read "${value}" as a time. Use now, now-1h, an RFC3339 timestamp ` +
+    `Cannot read "${value}" as a time. Use now, now-1h, now/d, an RFC3339 timestamp ` +
       `(2026-01-31T12:00:00Z) or unix seconds.`,
   );
 };

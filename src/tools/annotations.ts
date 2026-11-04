@@ -55,7 +55,7 @@ export const registerAnnotationTools = (
     async ({ from, to, dashboard_uid, panel_id, tags, type, limit }) =>
       wrapData(ctx, async () => {
         const now = ctx.now();
-        const end = to !== undefined ? parseTime(to, now) : now;
+        const end = to !== undefined ? parseTime(to, now, true) : now;
         const start = from !== undefined ? parseTime(from, now) : end - 86_400;
         if (start >= end) throw new TimeArgError("from must be before to.");
         const list = await client.get<RawAnnotation[]>("/api/annotations", {
@@ -120,7 +120,7 @@ export const registerAnnotationWriteTools = (
       wrapData(ctx, async () => {
         const now = ctx.now();
         const at = time !== undefined ? parseTime(time, now) : now;
-        const end = time_end !== undefined ? parseTime(time_end, now) : undefined;
+        const end = time_end !== undefined ? parseTime(time_end, now, true) : undefined;
         if (end !== undefined && end < at)
           throw new TimeArgError("time_end must not be before time.");
         const res = await client.request<{ id: number }>("POST", "/api/annotations", {

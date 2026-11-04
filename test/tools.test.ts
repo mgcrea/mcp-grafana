@@ -810,6 +810,17 @@ describe("query tools", () => {
     expect(body.queries.map((q) => q.refId)).toEqual(["B", "A"]);
   });
 
+  it("reads now/d as the whole UTC day: from its start, to its end", async () => {
+    const fetchMock = routes({ "/api/ds/query": { results: {} } });
+    const h = await connect(BASE_ENV, fetchMock);
+    const res = await h.call("grafana_query", {
+      queries: [{ expr: "up" }],
+      from: "now/d",
+      to: "now/d",
+    });
+    expect(res).toMatchObject({ from: "2026-01-31T00:00:00Z", to: "2026-01-31T23:59:59.999Z" });
+  });
+
   it("lists label values over the last hour, with the selector", async () => {
     const fetchMock = routes({
       "/api/datasources/uid/loki1/resources/label/pod/values": promEnvelope([

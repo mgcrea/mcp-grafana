@@ -93,7 +93,8 @@ export const cut = <T>(
 // ── Arg atoms ───────────────────────────────────────────────────────────────
 
 const TIME_FORMS =
-  "now, now-1h, -30m, an RFC3339 timestamp (2026-01-31T12:00:00Z) or unix seconds/ms";
+  "now, now-1h, -30m, now/d or now-1d/d (rounded in UTC: a start to the start of the day, " +
+  "an end to its end), an RFC3339 timestamp (2026-01-31T12:00:00Z) or unix seconds/ms";
 
 export const timeArg = (what: string, fallback?: string) =>
   z

@@ -4,6 +4,7 @@ import type { Variable } from "#/client/dashboard";
 import { flattenPanels } from "#/client/dashboard";
 import { shapeResult, type Frame } from "#/client/frames";
 import { parseMatcher } from "#/client/shape";
+import { isoTime, parseTime } from "#/client/time";
 import {
   formatValue,
   interpolate,
@@ -216,5 +217,30 @@ describe("datasource references", () => {
       kind: "expression",
     });
     expect(resolveDatasource({ type: "mixed" }, new Map(), list)).toEqual({ kind: "mixed" });
+  });
+});
+
+describe("rounded times", () => {
+  // Saturday 2026-01-31T12:34:56Z.
+  const now = Date.parse("2026-01-31T12:34:56Z") / 1000;
+  const at = (value: string, roundUp?: boolean) => isoTime(parseTime(value, now, roundUp));
+
+  it("rounds a start down to the UTC unit, and an end up to its last millisecond", () => {
+    expect(at("now/d")).toBe("2026-01-31T00:00:00Z");
+    expect(at("now/d", true)).toBe("2026-01-31T23:59:59.999Z");
+    expect(at("now-1d/d")).toBe("2026-01-30T00:00:00Z");
+    expect(at("now-1d/d", true)).toBe("2026-01-30T23:59:59.999Z");
+    expect(at("now/h")).toBe("2026-01-31T12:00:00Z");
+    expect(at("now/m", true)).toBe("2026-01-31T12:34:59.999Z");
+    expect(at("now/w")).toBe("2026-01-26T00:00:00Z");
+    expect(at("now/w", true)).toBe("2026-02-01T23:59:59.999Z");
+    expect(at("now/M")).toBe("2026-01-01T00:00:00Z");
+    expect(at("now/M", true)).toBe("2026-01-31T23:59:59.999Z");
+    expect(at("now/y")).toBe("2026-01-01T00:00:00Z");
+  });
+
+  it("leaves unrounded times alone, whichever end they are", () => {
+    expect(at("now-1h", true)).toBe("2026-01-31T11:34:56Z");
+    expect(() => parseTime("now/q", now)).toThrow(/Cannot read/);
   });
 });
