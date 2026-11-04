@@ -25,7 +25,13 @@ export class GrafanaApiError extends Error {
   }
 }
 
-/** Thrown when a write path is reached while GRAFANA_ALLOW_WRITES is off. */
+/**
+ * Meant for a write path reached while GRAFANA_ALLOW_WRITES is off.
+ *
+ * @deprecated Never thrown. Writes are gated by not registering the write
+ * tools at all, so no write path is reachable with the flag off. Kept only
+ * because the package exports it; it goes at the next major.
+ */
 export class WritesDisabledError extends Error {
   override readonly name = "WritesDisabledError";
 
