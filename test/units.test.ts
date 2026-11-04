@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Variable } from "#/client/dashboard";
 import { flattenPanels } from "#/client/dashboard";
 import { shapeResult, type Frame } from "#/client/frames";
-import { parseMatcher } from "#/client/shape";
+import { parseMatcher, shapeRule } from "#/client/shape";
 import { isoTime, parseTime } from "#/client/time";
 import {
   formatValue,
@@ -251,5 +251,21 @@ describe("rounded times", () => {
   it("leaves unrounded times alone, whichever end they are", () => {
     expect(at("now-1h", true)).toBe("2026-01-31T11:34:56Z");
     expect(() => parseTime("now/q", now)).toThrow(/Cannot read/);
+  });
+});
+
+describe("alert rules", () => {
+  it("writes a rule's `for` the way steps are written", () => {
+    const group = { name: "g", file: "f", rules: [] };
+    const rule = (duration: number) => ({
+      name: "r",
+      query: "up",
+      type: "alerting" as const,
+      health: "ok",
+      duration,
+    });
+    expect(shapeRule("prom", group, rule(5400), false).for).toBe("1h30m");
+    expect(shapeRule("prom", group, rule(86_400), false).for).toBe("1d");
+    expect(shapeRule("prom", group, rule(300), false).for).toBe("5m");
   });
 });

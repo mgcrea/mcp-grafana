@@ -9,7 +9,7 @@
 // labels shared by every item are hoisted once, and lists say when they were
 // cut (`total`, `truncated`), never silently.
 
-import { isoTime } from "#/client/time";
+import { formatDuration, isoTime } from "#/client/time";
 
 type Rec = Record<string, unknown>;
 export type Labels = Record<string, string>;
@@ -190,9 +190,6 @@ export type RawRule = {
 
 export type RawGroup = { name: string; file: string; folderUid?: string; rules: RawRule[] };
 
-const formatSeconds = (s: number): string =>
-  s % 3600 === 0 ? `${s / 3600}h` : s % 60 === 0 ? `${s / 60}m` : `${s}s`;
-
 export const shapeRule = (
   source: string,
   group: RawGroup,
@@ -212,7 +209,7 @@ export const shapeRule = (
   health: r.health,
   ...(r.lastError ? { lastError: r.lastError } : {}),
   ...(r.alerts?.length ? { activeAlerts: r.alerts.length } : {}),
-  ...(r.duration ? { for: formatSeconds(r.duration) } : {}),
+  ...(r.duration ? { for: formatDuration(r.duration) } : {}),
   ...(includeQuery ? { query: r.query } : {}),
   ...withLabels(r.labels),
   ...(r.annotations?.summary ? { summary: r.annotations.summary } : {}),
