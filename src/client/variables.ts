@@ -176,14 +176,22 @@ export const resolveDatasource = (
 ): DsResolution => {
   const key = formatDsRef(ref);
   const type = isRecord(ref) && typeof ref.type === "string" ? ref.type : undefined;
-  if (key === undefined || key === "default") {
-    if (fallback && key === undefined) return fallback;
-    const ds = defaultDatasource(list, type === "datasource" ? undefined : type);
-    if (ds) return { kind: "datasource", ds };
-    throw new ArgError("This panel uses the default datasource, and Grafana has none set.");
-  }
   if (key === MIXED || type === "mixed") return { kind: "mixed" };
   if (key === EXPRESSION || type === EXPRESSION) return { kind: "expression" };
+  // `{type: "loki"}` with no uid is the default of that type. formatDsRef
+  // shows the type there, which reads well in a summary but is not a uid.
+  const uidless = isRecord(ref) && !ref.uid;
+  if (key === undefined || key === "default" || uidless) {
+    if (fallback && key === undefined) return fallback;
+    const pluginType = type === "datasource" ? undefined : type;
+    const ds = defaultDatasource(list, pluginType);
+    if (ds) return { kind: "datasource", ds };
+    throw new ArgError(
+      pluginType
+        ? `This panel uses the default ${pluginType} datasource, and Grafana has none.`
+        : "This panel uses the default datasource, and Grafana has none set.",
+    );
+  }
   const names = referencedNames(key);
   if (names.length) {
     const r = resolved.get(names[0] as string);

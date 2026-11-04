@@ -10,6 +10,7 @@ import {
   neededVariables,
   parseLabelValuesQuery,
   referencedNames,
+  resolveDatasource,
   type Resolved,
 } from "#/client/variables";
 
@@ -193,5 +194,27 @@ describe("frame shaping", () => {
       { labels: { pod: "a" }, value: 1 },
       { labels: { pod: "b" }, value: 9 },
     ]);
+  });
+});
+
+describe("datasource references", () => {
+  const list = [
+    { uid: "p1", name: "Prometheus", type: "prometheus", isDefault: true },
+    { uid: "l1", name: "Loki", type: "loki" },
+  ];
+
+  it("reads a type with no uid as the default of that type", () => {
+    expect(resolveDatasource({ type: "loki" }, new Map(), list)).toEqual({
+      kind: "datasource",
+      ds: list[1],
+    });
+    expect(resolveDatasource({ type: "loki", uid: null }, new Map(), list)).toEqual({
+      kind: "datasource",
+      ds: list[1],
+    });
+    expect(resolveDatasource({ type: "__expr__" }, new Map(), list)).toEqual({
+      kind: "expression",
+    });
+    expect(resolveDatasource({ type: "mixed" }, new Map(), list)).toEqual({ kind: "mixed" });
   });
 });
