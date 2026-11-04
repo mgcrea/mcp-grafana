@@ -87,6 +87,11 @@ const withLibraryModel = async (client: GrafanaClient, panel: FlatPanel): Promis
   };
 };
 
+/** A target run by Grafana's server-side expressions (math, reduce, resample…). */
+const isExpressionTarget = (t: Target): boolean =>
+  formatDsRef(t.datasource) === EXPRESSION ||
+  (isRecord(t.datasource) && t.datasource.type === EXPRESSION);
+
 const describeResolved = (r: Resolved): string | string[] =>
   r.datasource
     ? r.datasource.name
@@ -253,10 +258,15 @@ export const registerDashboardTools = (
           );
         }
         const panel = await withLibraryModel(client, found);
-        const targets = (panel.targets ?? []).filter((t) => !t.hide);
-        if (targets.length === 0) {
+        const all = panel.targets ?? [];
+        if (!all.some((t) => !t.hide)) {
           throw new ArgError(`Panel ${args.panel_id} ("${panel.title}") has no queries to run.`);
         }
+        // An expression reads other queries by refId, hidden ones included: a
+        // panel often hides the raw query and shows only the math over it. So
+        // with an expression every target is sent, and only the visible ones
+        // are returned, as the panel shows them.
+        const targets = all.some(isExpressionTarget) ? all : all.filter((t) => !t.hide);
 
         const now = ctx.now();
         const from = parseTime(args.from ?? dashboard.time?.from ?? "now-1h", now);
@@ -288,7 +298,13 @@ export const registerDashboardTools = (
           __dashboard: dashboard.title,
         };
 
-        const sent: { refId: string; datasource: string; query?: string; instant: boolean }[] = [];
+        const sent: {
+          refId: string;
+          datasource: string;
+          query?: string;
+          instant: boolean;
+          hidden: boolean;
+        }[] = [];
         const queries: DsQuery[] = targets.map((t: Target, i) => {
           const refId = t.refId ?? String.fromCharCode(65 + i);
           const fallback: DsResolution | undefined = panelDs.kind === "mixed" ? undefined : panelDs;
@@ -303,7 +319,13 @@ export const registerDashboardTools = (
           const query = interpolateTarget(t, resolved, ds.type, builtins);
           const instant = t.instant === true && t.range !== true;
           const text = queryText(query);
-          sent.push({ refId, datasource: ds.name, ...(text ? { query: text } : {}), instant });
+          sent.push({
+            refId,
+            datasource: ds.name,
+            ...(text ? { query: text } : {}),
+            instant,
+            hidden: t.hide === true,
+          });
           return {
             ...query,
             refId,
@@ -334,20 +356,22 @@ export const registerDashboardTools = (
                 ),
               }
             : {}),
-          results: sent.map((s) => {
-            const { refId, instant, ...rest } = s;
-            return {
-              ...rest,
-              ...shapeResult(refId, response.results[refId], {
-                limit: args.limit,
-                precision: args.precision,
-                view: args.view,
-                sort: args.sort,
-                maxLineChars: args.max_line_chars,
-                ...(instant ? { instant: true } : {}),
-              }),
-            };
-          }),
+          results: sent
+            .filter((s) => !s.hidden)
+            .map((s) => {
+              const { refId, instant, hidden: _hidden, ...rest } = s;
+              return {
+                ...rest,
+                ...shapeResult(refId, response.results[refId], {
+                  limit: args.limit,
+                  precision: args.precision,
+                  view: args.view,
+                  sort: args.sort,
+                  maxLineChars: args.max_line_chars,
+                  ...(instant ? { instant: true } : {}),
+                }),
+              };
+            }),
         };
       }),
   );

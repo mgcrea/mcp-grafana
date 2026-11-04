@@ -508,6 +508,42 @@ describe("grafana_run_panel_query", () => {
     expect(result.step).toBe("1m");
   });
 
+  it("sends a hidden query an expression needs, but returns only what the panel shows", async () => {
+    const dashboard = {
+      uid: "expr",
+      title: "Expr",
+      panels: [
+        {
+          id: 1,
+          type: "timeseries",
+          title: "Up, percent",
+          datasource: { uid: "prom", type: "prometheus" },
+          targets: [
+            { refId: "A", expr: "up", hide: true },
+            {
+              refId: "B",
+              datasource: { uid: "__expr__", type: "__expr__" },
+              type: "math",
+              expression: "$A * 100",
+            },
+          ],
+        },
+      ],
+    };
+    const h = await connect(
+      BASE_ENV,
+      setup({ "/api/dashboards/uid/expr": { dashboard, meta: {} } }),
+    );
+    const res = await h.call("grafana_run_panel_query", { uid: "expr", panel_id: 1 });
+    expect(res.isToolError).toBe(false);
+    const query = h.dataCalls().find((c) => c.url.pathname === "/api/ds/query")?.body as {
+      queries: { refId: string; expression?: string }[];
+    };
+    expect(query.queries.map((q) => q.refId)).toEqual(["A", "B"]);
+    expect(query.queries[1]?.expression).toBe("$A * 100");
+    expect(res.results.map((r: { refId: string }) => r.refId)).toEqual(["B"]);
+  });
+
   it("takes values from vars, regex-escaping multi values", async () => {
     const h = await connect(BASE_ENV, setup());
     const res = await h.call("grafana_run_panel_query", {
