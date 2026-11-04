@@ -96,6 +96,19 @@ describe("with no credentials configured", () => {
   });
 });
 
+describe("settings that cannot be read", () => {
+  it("falls back to the default, says so, and keeps serving", async () => {
+    const h = await connect({ ...BASE_ENV, GRAFANA_TIMEOUT: "120s", GRAFANA_MAX_RETRIES: "-1" });
+    expect(await h.toolNames()).toContain("grafana_query_prometheus");
+    const res = await h.call("grafana_auth_status");
+    expect(res.configured).toBe(true);
+    expect(res.warnings).toEqual([
+      'GRAFANA_TIMEOUT must be a number of seconds above 0 and at most 600, got "120s"; using 30.',
+      'GRAFANA_MAX_RETRIES must be a whole number from 0 to 10, got "-1"; using 2.',
+    ]);
+  });
+});
+
 describe("tool registration matrix", () => {
   it("registers exactly the read tools when writes are off", async () => {
     expect(await (await connect()).toolNames()).toEqual(READ_TOOLS);

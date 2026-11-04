@@ -35,6 +35,7 @@ export const registerAuthTools = (server: McpServer, ctx: ToolContext): void => 
           // Names only: a header is as likely as not to carry a secret.
           ...(Object.keys(config.headers).length ? { headers: Object.keys(config.headers) } : {}),
           writes: ctx.allowWrites ? "enabled" : "disabled",
+          ...(config.warnings?.length ? { warnings: config.warnings } : {}),
         };
         if (!ctx.hasCredentials) return { ...base, setup: setupInstructions(config) };
         try {

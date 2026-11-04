@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const DEFAULT_TIMEOUT_SECONDS = 30;
+const DEFAULT_MAX_RETRIES = 2;
+
 const ConfigSchema = z
   .object({
     /**
@@ -23,8 +26,8 @@ const ConfigSchema = z
     headers: z.record(z.string(), z.string()).default({}),
     allowWrites: z.boolean().default(false),
     /** Seconds. Bounds every HTTP request, queries included. */
-    timeoutSeconds: z.number().positive().max(600).default(30),
-    maxRetries: z.number().int().nonnegative().max(10).default(2),
+    timeoutSeconds: z.number().positive().max(600).default(DEFAULT_TIMEOUT_SECONDS),
+    maxRetries: z.number().int().nonnegative().max(10).default(DEFAULT_MAX_RETRIES),
     /**
      * Problems found while reading the environment. Deliberately data, not a
      * thrown error: an MCP server that exits on startup shows up in the client
@@ -33,6 +36,12 @@ const ConfigSchema = z
      * reported through grafana_auth_status instead.
      */
     problems: z.array(z.string()).default([]),
+    /**
+     * Settings that could not be read and fell back to their default. Unlike
+     * `problems` they leave the server configured: a typo in a timeout is not
+     * worth losing every data tool over, but it is worth saying.
+     */
+    warnings: z.array(z.string()).optional(),
   })
   .strict();
 
@@ -144,8 +153,26 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     );
   }
 
-  const timeoutSeconds = parseNumber(env.GRAFANA_TIMEOUT);
-  const maxRetries = parseNumber(env.GRAFANA_MAX_RETRIES);
+  const warnings: string[] = [];
+  const rawTimeout = trimmed(env.GRAFANA_TIMEOUT);
+  const timeout = parseNumber(rawTimeout);
+  const timeoutOk = timeout !== undefined && timeout > 0 && timeout <= 600;
+  if (rawTimeout !== undefined && !timeoutOk) {
+    warnings.push(
+      `GRAFANA_TIMEOUT must be a number of seconds above 0 and at most 600, got "${rawTimeout}"; ` +
+        `using ${DEFAULT_TIMEOUT_SECONDS}.`,
+    );
+  }
+  const rawRetries = trimmed(env.GRAFANA_MAX_RETRIES);
+  const retries = parseNumber(rawRetries);
+  const retriesOk =
+    retries !== undefined && Number.isInteger(retries) && retries >= 0 && retries <= 10;
+  if (rawRetries !== undefined && !retriesOk) {
+    warnings.push(
+      `GRAFANA_MAX_RETRIES must be a whole number from 0 to 10, got "${rawRetries}"; ` +
+        `using ${DEFAULT_MAX_RETRIES}.`,
+    );
+  }
 
   return ConfigSchema.parse({
     url,
@@ -155,18 +182,10 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     orgId: orgId !== undefined && Number.isInteger(orgId) && orgId >= 1 ? orgId : undefined,
     headers: parseHeaders(env.GRAFANA_HEADERS, problems),
     allowWrites: parseBool(env.GRAFANA_ALLOW_WRITES),
-    timeoutSeconds:
-      timeoutSeconds !== undefined && timeoutSeconds > 0 && timeoutSeconds <= 600
-        ? timeoutSeconds
-        : undefined,
-    maxRetries:
-      maxRetries !== undefined &&
-      Number.isInteger(maxRetries) &&
-      maxRetries >= 0 &&
-      maxRetries <= 10
-        ? maxRetries
-        : undefined,
+    timeoutSeconds: timeoutOk ? timeout : undefined,
+    maxRetries: retriesOk ? retries : undefined,
     problems,
+    ...(warnings.length ? { warnings } : {}),
   });
 };
 

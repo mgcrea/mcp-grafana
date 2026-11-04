@@ -43,6 +43,7 @@ const main = async (): Promise<void> => {
       `writes=${config.allowWrites ? "ENABLED" : "disabled"})`,
   );
   for (const line of setupInstructions(config)) stderrLogger.warn(line);
+  for (const line of config.warnings ?? []) stderrLogger.warn(line);
 
   // Which org this credential reads, after connecting so a slow Grafana never
   // delays the handshake. A service account token picks its org silently, so
